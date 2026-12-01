@@ -1,0 +1,93 @@
+import sqlite3
+from contextlib import contextmanager
+from pathlib import Path
+
+class Store:
+
+    def __init__(self, path):
+        self.path = Path(path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.transaction() as db:
+            db.executescript("\n            CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE);\n            CREATE TABLE IF NOT EXISTS activity_sessions(id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL REFERENCES applications(id), date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL, duration_ms INTEGER NOT NULL CHECK(duration_ms>=0), activity_type TEXT NOT NULL CHECK(activity_type IN ('ACTIVE','BACKGROUND')));\n            CREATE INDEX IF NOT EXISTS session_date ON activity_sessions(date,app_id);\n            CREATE TABLE IF NOT EXISTS daily_app_usage(app_id INTEGER REFERENCES applications(id), date TEXT NOT NULL, active_duration_ms INTEGER NOT NULL DEFAULT 0, background_duration_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(app_id,date));\n            CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);\n            ")
+
+    @contextmanager
+    # Commit related database operations together or roll them back.
+    def transaction(self):
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute('PRAGMA foreign_keys=ON')
+        try:
+            db.execute('BEGIN IMMEDIATE')
+            yield db
+            db.commit()
+        except BaseException:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def record(self, rows):
+        with self.transaction() as db:
+            for name, path, day, start, end, ms, kind in rows:
+                db.execute('INSERT OR IGNORE INTO applications(name,path) VALUES (?,?)', (name, path))
+                app = db.execute('SELECT id FROM applications WHERE path=?', (path,)).fetchone()[0]
+                db.execute('INSERT INTO activity_sessions(app_id,date,start_time,end_time,duration_ms,activity_type) VALUES (?,?,?,?,?,?)', (app, day, start, end, ms, kind))
+
+    def aggregate(self, today, *, include_today=False):
+        """Merge completed sessions into one summary per application and date."""
+        # Both queries use the same scope inside a single write transaction.
+        cutoff = "date <= ?" if include_today else "date < ?"
+        with self.transaction() as db:
+            rows = db.execute(
+                f"""
+                SELECT app_id, date,
+                    SUM(CASE WHEN activity_type = 'ACTIVE' THEN duration_ms ELSE 0 END),
+                    SUM(CASE WHEN activity_type = 'BACKGROUND' THEN duration_ms ELSE 0 END)
+                FROM activity_sessions
+                WHERE {cutoff}
+                GROUP BY app_id, date
+                """,
+                (today,),
+            ).fetchall()
+            for app, day, active, background in rows:
+                old = db.execute(
+                    """SELECT active_duration_ms, background_duration_ms
+                       FROM daily_app_usage WHERE app_id = ? AND date = ?""",
+                    (app, day),
+                ).fetchone() or (0, 0)
+                expected = (old[0] + active, old[1] + background)
+                db.execute(
+                    """
+                    INSERT INTO daily_app_usage VALUES (?, ?, ?, ?)
+                    ON CONFLICT(app_id, date) DO UPDATE SET
+                        active_duration_ms = excluded.active_duration_ms,
+                        background_duration_ms = excluded.background_duration_ms
+                    """,
+                    (app, day, *expected),
+                )
+                actual = db.execute(
+                    """SELECT active_duration_ms, background_duration_ms
+                       FROM daily_app_usage WHERE app_id = ? AND date = ?""",
+                    (app, day),
+                ).fetchone()
+                if actual is None or tuple(actual) != expected:
+                    raise RuntimeError('Aggregation verification failed')
+
+            # Deletion is committed only if every summary was verified.
+            db.execute(f"DELETE FROM activity_sessions WHERE {cutoff}", (today,))
+
+    def usage(self, start, end):
+        with self.transaction() as db:
+            return [dict(r) for r in db.execute("SELECT a.id,a.name,a.path,u.date,SUM(u.active) active,SUM(u.background) background FROM (SELECT app_id,date,active_duration_ms active,background_duration_ms background FROM daily_app_usage UNION ALL SELECT app_id,date,CASE WHEN activity_type='ACTIVE' THEN duration_ms ELSE 0 END,CASE WHEN activity_type='BACKGROUND' THEN duration_ms ELSE 0 END FROM activity_sessions) u JOIN applications a ON a.id=u.app_id WHERE u.date BETWEEN ? AND ? GROUP BY a.id,u.date ORDER BY active DESC", (start, end))]
+
+    def timeline(self, day):
+        with self.transaction() as db:
+            return [dict(r) for r in db.execute("SELECT a.name,s.* FROM activity_sessions s JOIN applications a ON a.id=s.app_id WHERE date=? AND activity_type='ACTIVE' ORDER BY start_time DESC", (day,))]
+
+    def settings(self):
+        with self.transaction() as db:
+            return dict(db.execute('SELECT key,value FROM settings').fetchall())
+
+    def setting(self, key, value):
+        with self.transaction() as db:
+            db.execute('INSERT INTO settings VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value', (key, value))

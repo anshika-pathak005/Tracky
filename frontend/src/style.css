@@ -1,0 +1,632 @@
+:root {
+    font-family: Inter,"Segoe UI",sans-serif;
+    color: #e8e9ed;
+    background: #101114;
+    --panel: #1a1c22;
+    --side: #16171b;
+    --border: #2c2e35;
+    --muted: #9699a6;
+    --button: #24262d;
+    --accent: #a6b5fc;
+    --selected: #292e43;
+    color-scheme: dark;
+}
+
+:root[data-theme=light] {
+    color: #222536;
+    background: #f4f5f8;
+    --panel: #fff;
+    --side: #e9ebf2;
+    --border: #d6d9e4;
+    --muted: #626778;
+    --button: #e7e9f0;
+    --accent: #4658a8;
+    --selected: #dce2fb;
+    color-scheme: light;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-size: 14px;
+}
+
+button,input,select {
+    font: inherit;
+    color: inherit;
+}
+
+button,select,input {
+    background: var(--button);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 9px 12px;
+}
+
+button {
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+button:hover {
+    filter: brightness(1.15);
+}
+
+.layout {
+    display: flex;
+    min-height: 100vh;
+}
+
+aside {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    width: 205px;
+    flex-shrink: 0;
+    background: var(--side);
+    border-right: 1px solid var(--border);
+    padding: 22px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.logo {
+    font-size: 29px;
+    font-weight: 750;
+    letter-spacing: -1px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 8px 10px 25px;
+}
+
+.logo span,.logo svg {
+    color: var(--accent);
+}
+
+.nav {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    text-align: left;
+    padding: 12px;
+    color: var(--muted);
+}
+
+.selected {
+    background: var(--selected);
+    color: var(--accent);
+}
+
+.bottom {
+    margin-top: auto;
+    display: grid;
+    gap: 9px;
+    padding: 12px 5px;
+    border-top: 1px solid var(--border);
+}
+
+main {
+    padding: 30px;
+    flex: 1;
+    min-width: 0;
+    max-width: 1300px;
+}
+
+h1 {
+    font-size: 28px;
+    letter-spacing: -.7px;
+    margin: 0 0 5px;
+}
+
+h2 {
+    font-size: 16px;
+    margin: 0 0 10px;
+}
+
+p,small {
+    color: var(--muted);
+    line-height: 1.5;
+}
+
+p {
+    margin: 4px 0 15px;
+}
+
+small {
+    display: block;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    margin-bottom: 12px;
+    min-width: 0;
+}
+
+.big {
+    display: block;
+    font-size: 25px;
+    letter-spacing: -.8px;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
+}
+
+.dot {
+    display: inline-block;
+    background: #6ed8a1;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-right: 7px;
+}
+
+.off {
+    background: #9296a3;
+}
+
+.app-row {
+    width: 100%;
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    border-radius: 0;
+    padding: 13px 0;
+    display: flex;
+    gap: 12px;
+    text-align: left;
+}
+
+.appicon {
+    display: grid;
+    place-items: center;
+    background: var(--selected);
+    color: var(--accent);
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+}
+
+.appname {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.duration {
+    text-align: right;
+    min-width: 90px;
+}
+
+.track {
+    display: block;
+    height: 5px;
+    background: var(--button);
+    border-radius: 5px;
+    margin-top: 6px;
+}
+
+.track i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    border-radius: 5px;
+}
+
+.tabs {
+    display: flex;
+    gap: 7px;
+    margin: 12px 0;
+}
+
+.setting {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.setting small {
+    max-width: 65%;
+    overflow-wrap: anywhere;
+}
+
+.setting input[type=checkbox] {
+    accent-color: var(--accent);
+    width: 20px;
+    height: 20px;
+}
+
+.bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 15px 0;
+}
+
+.barcol {
+    flex: 1;
+    min-width: 44px;
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+}
+
+.barfill {
+    background: var(--accent);
+    width: 70%;
+    max-width: 42px;
+    border-radius: 4px 4px 0 0;
+}
+
+.event {
+    border-left: 2px solid var(--accent);
+    padding: 8px 16px;
+    margin-left: 8px;
+}
+
+.event b {
+    display: block;
+    margin: 5px 0;
+}
+
+.search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.danger {
+    color: #f07878;
+}
+
+.overlay {
+    position: fixed;
+    inset: 0;
+    background: #0009;
+    display: grid;
+    place-items: center;
+}
+
+.dialog {
+    width: 380px;
+    max-width: 90%;
+}
+
+.error {
+    padding: 12px;
+    background: var(--selected);
+    margin-bottom: 10px;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width:850px) {
+    aside {
+        width: 165px;
+    }
+
+    main {
+        padding: 18px;
+    }
+
+    .big {
+        font-size: 20px;
+    }
+}
+
+/* Shared palette and desktop chrome */
+
+:root {
+    background: #111214;
+    --panel: #1b1d22;
+    --side: #16171b;
+    --border: #30323a;
+    --muted: #9699a6;
+    --button: #24262d;
+    --accent: #a5b4fc;
+    --selected: #30354c;
+    --title: #191b20;
+    --ring: #30333d;
+}
+
+:root[data-theme=light] {
+    --title: #e9ebf2;
+    --ring: #d6d9e4;
+}
+
+.titlebar {
+    height: 40px;
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    background: var(--title);
+    border-bottom: 1px solid var(--border);
+    user-select: none;
+}
+
+.title-drag {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 15px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.title-drag svg {
+    color: var(--accent);
+}
+
+.window-controls {
+    display: flex;
+}
+
+.window-controls button {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    width: 46px;
+    justify-content: center;
+    padding: 0;
+}
+
+.window-controls button:hover {
+    background: var(--button);
+}
+
+.window-controls .window-close:hover {
+    background: #c42b1c;
+    color: white;
+}
+
+.layout {
+    min-height: calc(100vh - 40px);
+}
+
+aside {
+    top: 40px;
+    height: calc(100vh - 40px);
+}
+
+main {
+    padding: 22px 26px;
+}
+
+.date-navigation {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+}
+
+.date-heading {
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.date-arrows {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.date-arrows button,.calendar-header button {
+    background: transparent;
+    border: 0;
+    padding: 6px;
+}
+
+.date-label {
+    font-weight: 650;
+    font-size: 16px;
+    white-space: nowrap;
+}
+
+.date-heading .date-label {
+    font-size: 20px;
+}
+
+.calendar-trigger {
+    border-radius: 20px;
+    padding: 7px 12px;
+    background: transparent;
+}
+
+.calendar {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 8px);
+    width: 292px;
+    max-width: 85vw;
+    z-index: 15;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    box-shadow: 0 12px 30px #0005;
+}
+
+.calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7,minmax(0,1fr));
+    gap: 3px;
+    text-align: center;
+}
+
+.calendar-grid button {
+    justify-content: center;
+    padding: 7px 0;
+    border: 1px solid transparent;
+    background: transparent;
+}
+
+.calendar-grid button.selected {
+    background: var(--selected);
+    color: var(--accent);
+}
+
+.calendar-grid button.today {
+    border-color: var(--accent);
+}
+
+button:disabled {
+    opacity: .32;
+    cursor: default;
+    filter: none;
+}
+
+.today-button {
+    width: 100%;
+    justify-content: center;
+    margin-top: 12px;
+}
+
+.overview-summary {
+    display: grid;
+    grid-template-columns: 1fr minmax(160px,44%);
+    align-items: center;
+    gap: 20px;
+    padding: 22px;
+}
+
+.summary-info .big,.detail-summary .big {
+    font-size: 32px;
+    margin: 8px 0;
+}
+
+.summary-divider {
+    height: 1px;
+    background: var(--border);
+    margin: 15px 0;
+}
+
+.summary-value {
+    display: block;
+    font-size: 17px;
+    margin: 8px 0 12px;
+    overflow-wrap: anywhere;
+}
+
+.usage-ring {
+    width: 100%;
+    max-width: 300px;
+    justify-self: center;
+}
+
+.usage-ring svg {
+    display: block;
+    width: 100%;
+}
+
+.ring-track {
+    stroke: var(--ring);
+}
+
+.ring-fill {
+    stroke: var(--accent);
+}
+
+.ring-number {
+    fill: currentColor;
+    font-size: 26px;
+    font-weight: 700;
+}
+
+.ring-caption {
+    fill: var(--muted);
+    font-size: 12px;
+}
+
+.secondary-stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 5px 0;
+    font-size: 13px;
+}
+
+.overlay {
+    z-index: 30;
+}
+
+.app-row:last-child {
+    border-bottom: 0;
+}
+
+@media (max-width:850px) {
+    main {
+        padding: 16px;
+    }
+
+    .overview-summary {
+        padding: 16px;
+        gap: 12px;
+    }
+
+    .date-heading .date-label {
+        font-size: 17px;
+    }
+}
+
+/* Minimal scrollbars for the desktop dashboard. */
+::-webkit-scrollbar {
+    width: 4px;
+    height: 3px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(128, 128, 128, 0.25);
+    border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(128, 128, 128, 0.5);
+}
+
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
