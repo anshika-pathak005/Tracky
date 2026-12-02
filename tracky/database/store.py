@@ -1,4 +1,6 @@
 import sqlite3
+from datetime import datetime, timedelta
+from collections import defaultdict
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -9,6 +11,35 @@ class Store:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.transaction() as db:
             db.executescript("\n            CREATE TABLE IF NOT EXISTS applications(id INTEGER PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL UNIQUE);\n            CREATE TABLE IF NOT EXISTS activity_sessions(id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL REFERENCES applications(id), date TEXT NOT NULL, start_time TEXT NOT NULL, end_time TEXT NOT NULL, duration_ms INTEGER NOT NULL CHECK(duration_ms>=0), activity_type TEXT NOT NULL CHECK(activity_type IN ('ACTIVE','BACKGROUND')));\n            CREATE INDEX IF NOT EXISTS session_date ON activity_sessions(date,app_id);\n            CREATE TABLE IF NOT EXISTS daily_app_usage(app_id INTEGER REFERENCES applications(id), date TEXT NOT NULL, active_duration_ms INTEGER NOT NULL DEFAULT 0, background_duration_ms INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(app_id,date));\n            CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);\n            ")
+
+        with self.transaction() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS hourly_app_usage(
+                app_id INTEGER NOT NULL REFERENCES applications(id), date TEXT NOT NULL,
+                hour INTEGER NOT NULL CHECK(hour BETWEEN 0 AND 23),
+                active_duration_ms INTEGER NOT NULL DEFAULT 0,
+                background_duration_ms INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY(app_id,date,hour))""")
+
+    @staticmethod
+    def hourly_totals(rows):
+        totals = defaultdict(lambda: [0, 0])
+        for app, day, start, end, ms, kind in rows:
+            try:
+                cursor, finish = datetime.fromisoformat(start), datetime.fromisoformat(end)
+            except ValueError:
+                continue  # Legacy malformed timestamps cannot be reconstructed.
+            span = (finish - cursor).total_seconds()
+            if span <= 0:
+                continue
+            allocated = 0
+            while cursor < finish:
+                boundary = min(finish, cursor.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
+                amount = ms - allocated if boundary == finish else round(ms * (boundary-cursor).total_seconds()/span)
+                amount = max(0, min(ms-allocated, amount))
+                totals[app, cursor.date().isoformat(), cursor.hour][kind == 'BACKGROUND'] += amount
+                allocated += amount
+                cursor = boundary
+        return totals
 
     @contextmanager
     # Commit related database operations together or roll them back.
@@ -73,12 +104,40 @@ class Store:
                 if actual is None or tuple(actual) != expected:
                     raise RuntimeError('Aggregation verification failed')
 
+            hourly = self.hourly_totals(db.execute(
+                f"SELECT app_id,date,start_time,end_time,duration_ms,activity_type FROM activity_sessions WHERE {cutoff}", (today,)))
+            for (app, day, hour), (active, background) in hourly.items():
+                old = db.execute("SELECT active_duration_ms,background_duration_ms FROM hourly_app_usage WHERE app_id=? AND date=? AND hour=?", (app,day,hour)).fetchone() or (0,0)
+                expected = (old[0]+active, old[1]+background)
+                db.execute("""INSERT INTO hourly_app_usage VALUES (?,?,?,?,?)
+                    ON CONFLICT(app_id,date,hour) DO UPDATE SET active_duration_ms=excluded.active_duration_ms,
+                    background_duration_ms=excluded.background_duration_ms""", (app,day,hour,*expected))
+                actual = db.execute("SELECT active_duration_ms,background_duration_ms FROM hourly_app_usage WHERE app_id=? AND date=? AND hour=?", (app,day,hour)).fetchone()
+                if tuple(actual) != expected:
+                    raise RuntimeError('Hourly aggregation verification failed')
+
             # Deletion is committed only if every summary was verified.
             db.execute(f"DELETE FROM activity_sessions WHERE {cutoff}", (today,))
+
+    def applications(self):
+        with self.transaction() as db:
+            return [dict(r) for r in db.execute("SELECT name,path FROM applications ORDER BY name COLLATE NOCASE")]
 
     def usage(self, start, end):
         with self.transaction() as db:
             return [dict(r) for r in db.execute("SELECT a.id,a.name,a.path,u.date,SUM(u.active) active,SUM(u.background) background FROM (SELECT app_id,date,active_duration_ms active,background_duration_ms background FROM daily_app_usage UNION ALL SELECT app_id,date,CASE WHEN activity_type='ACTIVE' THEN duration_ms ELSE 0 END,CASE WHEN activity_type='BACKGROUND' THEN duration_ms ELSE 0 END FROM activity_sessions) u JOIN applications a ON a.id=u.app_id WHERE u.date BETWEEN ? AND ? GROUP BY a.id,u.date ORDER BY active DESC", (start, end))]
+
+    def hourly(self, day):
+        with self.transaction() as db:
+            totals = self.hourly_totals(db.execute(
+                "SELECT app_id,date,start_time,end_time,duration_ms,activity_type FROM activity_sessions WHERE date=?", (day,)))
+            for app, d, hour, active, background in db.execute(
+                "SELECT * FROM hourly_app_usage WHERE date=?", (day,)):
+                pair = totals[app,d,hour]
+                pair[0] += active
+                pair[1] += background
+            return [dict(id=app, date=d, hour=hour, active=v[0], background=v[1])
+                    for (app,d,hour),v in sorted(totals.items()) if d == day]
 
     def timeline(self, day):
         with self.transaction() as db:

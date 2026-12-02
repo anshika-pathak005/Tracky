@@ -11,6 +11,7 @@ class Engine:
         self.store = store
         self.lock = threading.RLock()
         self.apps = {}
+        self.excluded = set()
         self.foreground = None
         self.paused = False
         self.blocked = set()
@@ -34,7 +35,7 @@ class Engine:
             end = cursor + timedelta(seconds=elapsed)
             if not self.paused and (not self.blocked):
                 while cursor < end:
-                    boundary = min(end, datetime.combine(cursor.date() + timedelta(days=1), datetime.min.time()))
+                    boundary = min(end, cursor.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1))
                     ms = round((boundary - cursor).total_seconds() * 1000)
                     for path, name in self.apps.items():
                         if ms:
@@ -55,6 +56,9 @@ class Engine:
     # Flush the previous state before applying a new observation.
     def update(self, apps, foreground):
         with self.lock:
+            apps = {p: n for p, n in apps.items() if p not in self.excluded}
+            if foreground in self.excluded:
+                foreground = None
             if apps != self.apps or foreground != self.foreground or time.monotonic() - self.tick >= 15:
                 self.flush()
                 self.apps = apps

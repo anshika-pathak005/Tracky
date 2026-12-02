@@ -3,19 +3,19 @@ from ctypes import wintypes
 import psutil
 import win32gui, win32process, win32con
 ctypes.windll.user32.GetShellWindow.restype = wintypes.HWND
-EXCLUDED = {'textinputhost.exe', 'searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe', 'applicationframehost.exe', 'lockapp.exe', 'dwm.exe', 'systemsettingsbroker.exe'}
+EXCLUDED = {'textinputhost.exe', 'searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe', 'applicationframehost.exe', 'lockapp.exe', 'dwm.exe', 'systemsettingsbroker.exe', 'screenclippinghost.exe', 'rtkngui64.exe', 'wpscloudsvr.exe', 'wpscenter.exe', 'runtimebroker.exe'}
 
-def identity(hwnd):
+def identity(hwnd, excluded=()):
     if not hwnd or hwnd == ctypes.windll.user32.GetShellWindow() or win32gui.GetClassName(hwnd) in ('Progman', 'WorkerW', 'Shell_TrayWnd'):
         return None
     try:
         _, pid = win32process.GetWindowThreadProcessId(hwnd)
-        if pid == os.getpid():
+        if pid == os.getpid() or (getattr(__import__('sys'), 'frozen', False) and os.path.normcase(psutil.Process(pid).exe()) == os.path.normcase(__import__('sys').executable)):
             return None
         p = psutil.Process(pid)
         name = p.name()
         path = os.path.normcase(p.exe())
-        if name.lower() in EXCLUDED:
+        if name.lower() in EXCLUDED or path in excluded:
             return None
         return (path, {'code.exe': 'Visual Studio Code', 'chrome.exe': 'Google Chrome', 'explorer.exe': 'File Explorer', 'windowsterminal.exe': 'Windows Terminal', 'msedge.exe': 'Microsoft Edge'}.get(name.lower(), os.path.splitext(name)[0]))
     except (psutil.Error, OSError):
@@ -29,6 +29,7 @@ class Monitor:
         self.stop_event = threading.Event()
         self.changed = threading.Event()
         self.known = {}
+        self.excluded = set()
         self.thread = None
         self.hook_thread = None
 
@@ -37,7 +38,7 @@ class Monitor:
 
         def visit(hwnd, _):
             if win32gui.IsWindowVisible(hwnd) and win32gui.GetWindowTextLength(hwnd):
-                item = identity(hwnd)
+                item = identity(hwnd, self.excluded)
                 if item:
                     apps[item[0]] = item[1]
             return True
@@ -47,7 +48,7 @@ class Monitor:
             if p.info['exe']:
                 running.add(os.path.normcase(p.info['exe']))
         for path, name in self.known.items():
-            if path in running and (not path.endswith('\\explorer.exe')):
+            if path not in self.excluded and os.path.basename(path).lower() not in EXCLUDED and path in running and (not path.endswith('\\explorer.exe')):
                 apps.setdefault(path, name)
         self.known = apps
         return apps
@@ -60,8 +61,8 @@ class Monitor:
                 if time.monotonic() - last >= 5:
                     apps = self.snapshot()
                     last = time.monotonic()
-                fg = identity(win32gui.GetForegroundWindow())
-                current = dict(apps)
+                fg = identity(win32gui.GetForegroundWindow(), self.excluded)
+                current = {p: n for p, n in apps.items() if p not in self.excluded}
                 if fg:
                     current[fg[0]] = fg[1]
                 self.engine.update(current, fg[0] if fg else None)

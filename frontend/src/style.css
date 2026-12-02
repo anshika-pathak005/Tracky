@@ -630,3 +630,41 @@ button:disabled {
 ::-webkit-scrollbar-corner {
     background: transparent;
 }
+
+/* Hourly graph: 24 slots with a fixed 60-minute scale. */
+.hour-chart { padding: 24px 36px 12px 0; }
+.hour-plot { position: relative; display: flex; height: 160px; align-items: flex-end; }
+.hour-grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--border); pointer-events: none; }
+.hour-grid small { position: absolute; left: calc(100% + 6px); transform: translateY(-50%); white-space: nowrap; }
+.hour-slot { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.hour-slot .barfill { width: 65%; }
+.hour-labels { display: flex; justify-content: space-between; margin-top: 10px; }
+
+/* Themed chart overlays. */
+.hour-chart, .daily-chart { padding: 36px 58px 16px 8px; }
+.hour-labels { position: relative; height: 22px; }
+.hour-labels small { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: 11px; }
+.bar-value { position: absolute; margin-bottom: 5px; font-size: 11px; white-space: nowrap; pointer-events: none; }
+.chart-tip { display: none; position: absolute; bottom: 45%; left: 50%; transform: translateX(-50%); z-index: 10; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 4px 16px #0004; padding: 9px 12px; border-radius: 8px; font-size: 12px; line-height: 1.6; white-space: nowrap; pointer-events: none; }
+.hour-slot:hover .chart-tip, .hour-slot:focus-visible .chart-tip { display: block; }
+.hour-slot:nth-of-type(-n+8) .chart-tip { left: 0; transform: none; }
+.hour-slot:nth-last-child(-n+3) .chart-tip { left: auto; right: 0; transform: none; }
+.daily-labels { display: flex; text-align: center; margin-top: 10px; }
+.daily-labels > div { flex: 1; min-width: 0; }
+.daily-scroll { overflow-x: auto; }
+.setting .tracking-toggle { appearance: none; width: 36px; height: 20px; padding: 0; border-radius: 20px; position: relative; flex-shrink: 0; cursor: pointer; }
+.tracking-toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
+.tracking-toggle:checked { background: var(--accent); }
+.tracking-toggle:checked::after { left: 19px; background: var(--panel); }
+.tracking-toggle:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Shared dropdown uses the application palette rather than native menus. */
+.dropdown { position: relative; display: inline-block; flex-shrink: 0; }
+.dropdown-trigger { width: 100%; justify-content: space-between; gap: 18px; padding: 9px 12px; white-space: nowrap; }
+.dropdown-trigger[aria-expanded="true"], .dropdown-trigger:focus-visible { border-color: var(--accent); outline: none; }
+.dropdown-arrow { flex-shrink: 0; color: var(--muted); transition: transform 120ms ease; }
+.dropdown-arrow.open { transform: rotate(180deg); }
+.dropdown-menu { position: absolute; right: 0; top: calc(100% + 5px); min-width: 100%; width: max-content; z-index: 100; padding: 4px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px #0004; }
+.dropdown-option { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 9px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.dropdown-option.highlighted { background: var(--selected); }
+.dropdown-option.chosen { color: var(--accent); }

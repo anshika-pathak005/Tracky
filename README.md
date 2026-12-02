@@ -1,67 +1,339 @@
 # Tracky
-Track your time. Understand your usage.
 
-Windows desktop activity tracker, local SQLite storage, Python engine and React/TypeScript dashboard.
+Tracky is a lightweight, local-first desktop application for Windows that automatically monitors application usage and provides detailed insights into daily screen time, active usage, background activity, and application runtime.
 
-## Setup (PowerShell, existing project folder)
+It runs silently in the background, allowing users to understand their digital habits without interrupting their workflow.
+
+## Features
+
+### Automatic Application Tracking
+
+- Automatically detects running applications.
+- Tracks foreground and background application usage.
+- Records application runtime.
+- Continues monitoring when the dashboard is closed.
+- Supports pausing and resuming tracking.
+- Prevents duplicate application instances.
+
+### Usage Dashboard
+
+- Total daily screen time.
+- Number of applications used.
+- Most-used application.
+- Visual representation of daily screen time.
+- Date navigation and calendar-based history.
+- Automatically refreshed usage statistics.
+
+### Application Analytics
+
+- Individual application usage statistics.
+- Active time, background time, and total runtime.
+- Daily and hourly usage graphs.
+- Seven-day application usage history.
+- Hourly usage breakdown across 24 hours.
+- Application search and sorting.
+
+### Usage Reports
+
+- Daily, weekly, and monthly reports.
+- Hourly screen time distribution.
+- Historical application usage.
+- Application-wise usage breakdown.
+- Interactive charts with detailed tooltips.
+
+### Application Tracking Management
+
+- Enable or disable tracking for individual applications.
+- View included and excluded applications.
+- Search applications from tracking settings.
+- Automatically filter unnecessary system processes.
+- Preserve historical usage when an application is excluded.
+- Resume tracking previously excluded applications.
+
+### Background Operation
+
+- Runs silently in the Windows system tray.
+- Continues tracking after the dashboard is closed.
+- Supports automatic startup with Windows.
+- Pauses tracking during supported system lock and suspend events.
+- Resumes tracking when the system becomes available again.
+
+### User Interface
+
+- Modern and minimal desktop interface.
+- Dark, Light, and System themes.
+- Custom window controls.
+- Theme-matched dropdowns and tooltips.
+- Responsive dashboard layout.
+- Interactive usage charts.
+
+### Privacy and Data Management
+
+- Completely local data storage.
+- No account or registration required.
+- No cloud synchronization.
+- No external analytics services.
+- No keyboard or mouse activity recording.
+- No screenshots or browser history collection.
+- No internet connection required for tracking.
+- Automatic database aggregation and maintenance.
+
+## Technology Stack
+
+| Component | Technology |
+|---|---|
+| Backend | Python |
+| Frontend | React, TypeScript |
+| Build Tool | Vite |
+| Desktop Interface | PyWebView |
+| Database | SQLite |
+| Process Monitoring | psutil |
+| Windows Integration | PyWin32, ctypes |
+| System Tray | pystray |
+| Image Processing | Pillow |
+| Application Packaging | PyInstaller |
+| Testing | pytest |
+
+## How Tracky Works
+
+Tracky uses a background monitoring engine to detect running applications and identify the currently active foreground window.
+
+The collected usage information is periodically stored in a local SQLite database. Historical records are aggregated into daily and hourly summaries to maintain efficient storage and reporting.
+
+The desktop dashboard retrieves this information through the Python backend and presents it using interactive charts and usage statistics.
+
+### Usage Metrics
+
+| Metric | Description |
+|---|---|
+| Active Time | Time an application remains in the foreground. |
+| Background Time | Time an application runs without being in the foreground. |
+| Runtime | Combined active and background duration. |
+| Screen Time | Total recorded foreground application usage. |
+
+Active time represents foreground window duration, not necessarily continuous user interaction or attention.
+
+Background application durations are not included in total screen time.
+
+## System Architecture
+
+```text
+Windows Operating System
+          |
+          v
+Application and Window Monitoring
+          |
+          v
+Python Tracking Engine
+          |
+          v
+Local SQLite Database
+          |
+          v
+Python API / PyWebView Bridge
+          |
+          v
+React Desktop Dashboard
+```
+
+## Database
+
+Tracky uses SQLite to store application usage locally.
+
+### Database Tables
+
+| Table | Purpose |
+|---|---|
+| applications | Stores application identities and information. |
+| activity_sessions | Stores temporary detailed usage records. |
+| daily_app_usage | Stores aggregated daily application usage. |
+| hourly_app_usage | Stores aggregated hourly application usage. |
+| settings | Stores application preferences and tracking configuration. |
+
+### Data Aggregation
+
+- Usage information is periodically saved through checkpoints.
+- Detailed activity records are aggregated approximately every hour.
+- Daily and hourly summaries are maintained permanently.
+- Successfully aggregated temporary records are removed.
+- Database transactions help prevent duplicate counting and partial updates.
+- Usage spanning hour or date boundaries is divided into the corresponding time periods.
+
+### Database Location
+
+The database is automatically created in the current user's local application data directory.
+
+```text
+%LOCALAPPDATA%\Tracky\tracky.db
+```
+
+The database remains independent of the application installation directory.
+
+Updating or rebuilding the application does not normally remove existing usage history.
+
+## System Requirements
+
+### For End Users
+
+- Windows 10 or Windows 11.
+- Microsoft Edge WebView2 Runtime.
+- Sufficient local storage for the application and database.
+
+Python, Node.js, and other development dependencies are not required when using the packaged executable.
+
+### For Development
+
+- Python 3.13 or a compatible version.
+- Node.js and npm.
+- Microsoft Edge WebView2 Runtime.
+- Git (optional).
+
+## Installation and Development Setup
+
+### 1. Open the Project Directory
+
+Open a terminal in the Tracky project directory.
+
+### 2. Create a Virtual Environment
+
+```powershell
+python -m venv .venv
+```
+
+### 3. Activate the Virtual Environment
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+```
+
+### 4. Install Python Dependencies
+
+```powershell
+pip install -r requirements.txt
+```
+
+### 5. Install Frontend Dependencies
+
+```powershell
 cd frontend
 npm install
+```
+
+### 6. Build the Frontend
+
+```powershell
 npm run build
 cd ..
+```
+
+### 7. Run the Application
+
+```powershell
 python main.py
 ```
 
-Requires Windows, Python 3.13, Node.js 20.19+ or 22.12+, and Microsoft Edge WebView2 Runtime. Existing matching global dependencies are reused by a system-site-packages venv. No administrator access intended. No network needed during ordinary use.
+The local database is initialized automatically when the application starts.
 
-## Tests
-`python -m pytest -q` (pytest required). Test switching apps, minimizing, lock/unlock, sleep/wake, date rollover, tray, and startup on Windows before relying on the results.
+## Building the Windows Executable
 
-## Data
-Stored in `%LOCALAPPDATA%\Tracky\tracky.db`. Foreground time is not attention time. No idle detection. Background totals overlap across apps. Tracky itself is excluded. Old sessions are aggregated and verified before deletion in a single transaction. Current-day reports combine persisted summaries and session records. Checkpoints create bounded internal interval records. Unexpected termination may lose time since the last checkpoint. Database is not encrypted.
+Tracky can be packaged as a standalone Windows executable using PyInstaller.
 
-## Known limitations
-Windows integration has not been executed in the build environment. Foreground hook wakes a polling worker; rapid switches may be missed. Process scanning can lag by five seconds and grouping by executable path is heuristic; some tray-only or packaged apps may be missed. Lock/suspend notifications are implemented but not verified; independent lid-close notification is not implemented. Generic application icons are used. Dashboard refresh is every two seconds, persisted duration checkpoints every 15 seconds. Reports use trailing 7/30 days. No installer or executable is included. Frontend dependency installation/build must be performed locally. Tray exit saves without a separate confirmation; dashboard exit has confirmation. System theme is evaluated when settings change. This is a development build, not a verified production release.
+Make sure the virtual environment is activated and any existing Tracky instance has been stopped.
 
-## UI update (1.1)
-The dashboard uses a 24-hour foreground usage ring, shared themed calendar, date arrows, compact duration labels, secondary background/runtime details and custom frameless window chrome. Existing database and tracking engine are unchanged. Windows window dragging, resizing, maximize/restore and tray close behavior require device testing. Rebuild the frontend after replacing files.
-
-## Update 1.2
-Removed the timeline page and bridge endpoint; internal session storage and aggregation are unchanged. Frontend waits for the PyWebView ready event and checks required API functions before polling. Rebuild frontend after replacing files. Windows startup behavior requires device verification.
-
-## v1.4
-Removed manual usage-history deletion from Settings and all associated API, engine and database methods. Automatic daily aggregation and retention remain unchanged.
-
-## v1.5 — Source readability
-
-- Formatted Python, TypeScript, JSX, CSS and JSON source.
-- Added concise comments for key operations.
-- Reduced scrollbar thickness to 3px horizontal and 4px vertical.
-- No database migration or new runtime dependencies.
-
-## v1.6 — Hourly aggregation
-
-- Every 60 minutes of engine runtime, merge saved sessions into daily summaries. The next tracking checkpoint performs the cleanup (normally within 15 seconds).
-- Startup also merges pending sessions; midnight merges remaining older dates.
-- One summary per application and date is enforced by the existing primary key. Reports already combine summaries and pending sessions in one query.
-- Verify totals and delete processed sessions in the same transaction. Failed transactions retain sessions and are retried on a later checkpoint.
-- No database migration or new dependencies. SQLite can reuse freed pages without immediately shrinking the file.
-
-## v1.7 — Windows executable packaging
-
-Exit the development instance and turn off Start with Windows before building. From the activated Windows virtual environment:
+### Build the Frontend
 
 ```powershell
-python -m pip install -r requirements.txt
-python -m pip install pyinstaller==6.14.1
 cd frontend
-npm install
 npm run build
 cd ..
+```
+
+### Generate the Executable
+
+```powershell
 python -m PyInstaller --clean --noconfirm Tracky.spec
 ```
 
-Move `dist/Tracky.exe` to its permanent location before enabling Start with Windows again. The existing database remains in LOCALAPPDATA. The spec bundles the frontend and icon; WebView2 Runtime is still required. The tray uses the supplied ICO. A second normal launch signals the existing instance to show the dashboard. Windows packaging, taskbar icon rendering and activation need device testing. One-file extraction adds startup overhead.
+### Output Location
+
+```text
+dist/Tracky.exe
+```
+
+The generated executable includes the Python backend, compiled frontend, required Python dependencies, and application assets.
+
+The executable can be distributed to compatible Windows computers without requiring users to install Python or Node.js.
+
+## Using Tracky
+
+1. Launch `Tracky.exe`.
+2. Tracky automatically starts monitoring application usage.
+3. Open the dashboard to view usage statistics.
+4. Navigate between Overview, Applications, Reports, and Settings.
+5. Close the dashboard to continue tracking in the background.
+6. Use the system tray icon to reopen, pause, resume, or exit Tracky.
+
+To completely stop tracking, select **Exit Tracky** from the system tray menu.
+
+## Settings
+
+### General
+
+- Start Tracky automatically with Windows.
+- Manage general application preferences.
+
+### Appearance
+
+- Dark theme.
+- Light theme.
+- System theme.
+
+### Data & Privacy
+
+- Local data storage information.
+- Privacy and data collection information.
+
+### App Tracking
+
+- View known applications.
+- Search applications.
+- Check inclusion and exclusion status.
+- Enable or disable future application tracking.
+
+Excluding an application does not delete its previously recorded usage history.
+
+## Testing
+
+Run the backend test suite from the project root:
+
+```powershell
+python -m pytest
+```
+
+## Limitations
+
+- Currently designed for Windows operating systems.
+- Foreground duration does not necessarily represent actual user attention.
+- Application identification depends on Windows process and window information.
+- Usage during periods when Tracky is not running cannot be recovered.
+- Unexpected termination may result in the loss of the latest unsaved usage interval.
+- Hourly history is only available for periods with hourly usage records.
+- Applications sharing the same executable may be grouped together.
+
+## Privacy Policy
+
+Tracky is designed with a local-first approach.
+
+All recorded application usage and preferences remain on the user's device. Tracky does not upload usage information, collect personal content, record keystrokes, capture screenshots, or monitor browsing history.
+
+Users retain control over which applications are tracked.
+
+## Developer
+
+**Anshika Pathak**
+
+Designed and developed as a desktop productivity and digital activity monitoring application.
+
+---
+
+Tracky — Understand your screen time.

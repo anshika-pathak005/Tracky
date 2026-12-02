@@ -1,8 +1,9 @@
+import Dropdown from './Dropdown';
 import DateNavigation from './DateNavigation';
 import UsageRing from './UsageRing';
 import { useEffect, useState } from 'react';
 import { Activity, LayoutDashboard, AppWindow, ChartNoAxesColumn, Settings as Gear, Info, Pause, Play, ChevronRight, ArrowLeft, Search, LogOut, Minus, Square, Copy, X } from 'lucide-react';
-import { api, day, shift, fmt, group, Usage, Status, Settings } from './api';
+import { api, day, shift, fmt, group, Usage, Status, Settings, Hourly, KnownApp } from './api';
 const nav = [['Overview', LayoutDashboard], ['Applications', AppWindow], ['Reports', ChartNoAxesColumn], ['Settings', Gear], ['About', Info]] as const;
 function Stat({ label, value, sub }: {
     label: string;
@@ -23,29 +24,53 @@ function Stat({ label, value, sub }: {
     </div>;
 
 }
-function Bars({ values }: {
-    values: {
-        label: string;
-        value: number;
-    }[];
-}) {
-
-    const max = Math.max(1, ...values.map(x => x.value));
-    return <div className="bars">
-        {values.map(x => <div key={x.label} className="barcol" title={fmt(x.value)}>
-            <small>
-                {fmt(x.value)}
-            </small>
-            <div className="barfill" style={{ height: `${x.value / max * 100}px` }} />
-            <small>
-                {x.label}
-            </small>
-        </div>)}
-    </div>;
-
+function Bars({ values }: { values: { label: string; value: number; dateLabel?: string }[] }) {
+    const peak = Math.max(1, ...values.map(x => x.value));
+    const step = [60000, 300000, 900000, 1800000, 3600000, 7200000, 14400000, 21600000].find(n => n * 4 >= peak) || Math.ceil(peak / 14400000) * 3600000;
+    const max = step * 4;
+    return <div className="daily-scroll"><div className="daily-chart" style={{minWidth: values.length > 7 ? values.length * 76 + 60 : undefined}}>
+        <div className="hour-plot">
+            {[0,1,2,3,4].map(i => <div className="hour-grid" key={i} style={{bottom: `${i*25}%`}}><small>{fmt(i*step)}</small></div>)}
+            {values.map(x => <div key={x.dateLabel || x.label} className="hour-slot" tabIndex={0}>
+                <div className="barfill" style={{height: `${x.value/max*100}%`}} />
+                {x.value > 0 && <span className="bar-value" style={{bottom: `${x.value/max*100}%`}}>{fmt(x.value)}</span>}
+                <div className="chart-tip" role="tooltip">{x.label} {x.dateLabel}<br/>Active: {fmt(x.value)}</div>
+            </div>)}
+        </div>
+        <div className="daily-labels">{values.map(x => <div key={x.dateLabel || x.label}><small>{x.label}</small><small>{x.dateLabel}</small></div>)}</div>
+    </div></div>;
+}
+function dateLabels(d: string) {
+    const date = new Date(d + 'T12:00:00');
+    return { label: date.toLocaleDateString('en-GB', { weekday: 'long' }),
+        dateLabel: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) };
+}
+function HourChart({ rows, total }: { rows: Hourly[]; total: number }) {
+    const slots = Array.from({length: 24}, (_, hour) => rows.filter(r => r.hour === hour)
+        .reduce((a,r) => ({active:a.active+r.active, background:a.background+r.background}), {active:0,background:0}));
+    const covered = slots.reduce((a,r) => a+r.active+r.background,0);
+    const hourLabel = (h: number) => `${h%12 || 12}${h%24 < 12 ? 'am' : 'pm'}`;
+    return <>
+        {covered < total && <p>Hourly history is {covered ? 'partial' : 'not available'} for this date. Earlier daily totals are preserved.</p>}
+        <div className="hour-chart">
+            <div className="hour-plot">
+                {[0,15,30,45,60].map(m => <div className="hour-grid" key={m} style={{bottom:`${m/60*100}%`}}><small>{m}m</small></div>)}
+                {slots.map((r,h) => <div className="hour-slot" key={h} tabIndex={0}>
+                    <div className="barfill" style={{height:`${Math.min(100,r.active/3600000*100)}%`}} />
+                    {r.active > 0 && <span className="bar-value" style={{bottom:`${Math.min(100,r.active/3600000*100)}%`}}>{fmt(r.active)}</span>}
+                    <div className="chart-tip" role="tooltip"><b>{hourLabel(h)} – {hourLabel(h+1)}</b><br/>Active: {fmt(r.active)}<br/>Background: {fmt(r.background)}<br/>Runtime: {fmt(r.active+r.background)}</div>
+                </div>)}
+            </div>
+            <div className="hour-labels">{Array.from({length:25}, (_,h) => <small key={h} style={{left:`${h/24*100}%`}}>{h%2===0 ? hourLabel(h) : '·'}</small>)}</div>
+        </div>
+    </>;
 }
 export default function App() {
 
+    const [graph, setGraph] = useState('Daily');
+    const [hourly, setHourly] = useState<Hourly[]>([]);
+    const [knownApps, setKnownApps] = useState<KnownApp[]>([]);
+    const [trackingQuery, setTrackingQuery] = useState('');
     const [page, P] = useState('Overview');
     const [date, D] = useState(day());
     const [period, R] = useState('Daily');
@@ -71,7 +96,9 @@ export default function App() {
             return;
         try {
 
-            const [u, h, v, g] = await Promise.all([a.usage(start, date), a.usage(shift(date, -6), date), a.status(), a.settings()]);
+            const [u, h, v, g, hours, exclusions] = await Promise.all([a.usage(start, date), a.usage(shift(date, -6), date), a.status(), a.settings(), a.hourly(date), a.applications()]);
+            setHourly(hours);
+            setKnownApps(exclusions);
 
             U(u);
 
@@ -296,11 +323,11 @@ export default function App() {
                             <Search size={16} />
                             <input placeholder="Search applications" value={query} onChange={e => Q(e.target.value)} />
                         </div>
-                        <select value={sort} onChange={e => O(e.target.value)}>
-                            <option value="active">Active time</option>
-                            <option value="background">Background time</option>
-                            <option value="name">Name</option>
-                        </select>
+                        <Dropdown label="Sort applications" value={sort} onChange={O} options={[
+                            { value: 'active', label: 'Active time' },
+                            { value: 'background', label: 'Background time' },
+                            { value: 'name', label: 'Name' }
+                        ]} />
                     </header>
                     <section className="card">
                         {list(apps.filter(a => a.name.toLowerCase().includes(query.toLowerCase())).sort((a, b) => sort === 'name' ? a.name.localeCompare(b.name) : sort === 'background' ? b.background - a.background : b.active - a.active), true)}
@@ -341,11 +368,11 @@ export default function App() {
                         </div>
                     </section>
                     <section className="card">
-                        <h2>Last 7 days — active time</h2>
-                        <Bars values={Array.from({ length: 7 }, (_, i) => {
+                        <header><h2>{graph === 'Daily' ? 'Last 7 days — active time' : 'Hourly — active time'}</h2><Dropdown label="Graph interval" value={graph} onChange={setGraph} options={['Daily', 'Hourly'].map(t => ({ value: t, label: t }))} /></header>
+                        {graph === 'Hourly' ? <HourChart rows={hourly.filter(r => r.id === selected && r.date === date)} total={(apps.find(a => a.id === selected)?.active || 0)+(apps.find(a => a.id === selected)?.background || 0)} /> : <Bars values={Array.from({ length: 7 }, (_, i) => {
                             const d = shift(date, i - 6);
-                            return { label: d.slice(5), value: history.filter(a => a.id === selected && a.date === d).reduce((s, a) => s + a.active, 0) };
-                        })} />
+                            return { ...dateLabels(d), value: history.filter(a => a.id === selected && a.date === d).reduce((s, a) => s + a.active, 0) };
+                        })} />}
                     </section>
                 </>}
 
@@ -367,12 +394,12 @@ export default function App() {
                     </div>
                     <section className="card">
                         <h2>
-                            {period === 'Daily' ? 'Active time by application' : 'Screen time trend'}
+                            {period === 'Daily' ? 'Hourly screen time' : 'Screen time trend'}
                         </h2>
-                        <Bars values={period === 'Daily' ? apps.slice(0, 8).map(a => ({ label: a.name, value: a.active })) : Array.from({ length: period === 'Weekly' ? 7 : 30 }, (_, i) => {
+                        {period === 'Daily' ? <HourChart rows={hourly.filter(r => r.date === date)} total={apps.reduce((s,a) => s+a.active+a.background,0)} /> : <Bars values={Array.from({ length: period === 'Weekly' ? 7 : 30 }, (_, i) => {
                             const d = shift(start, i);
-                            return { label: d.slice(5), value: rows.filter(a => a.date === d).reduce((s, a) => s + a.active, 0) };
-                        })} />
+                            return { ...dateLabels(d), value: rows.filter(a => a.date === d).reduce((s, a) => s + a.active, 0) };
+                        })} />}
                     </section>
                     <section className="card">
                         <h2>Application breakdown</h2>
@@ -384,7 +411,7 @@ export default function App() {
                     <h1>Settings</h1>
                     <p>Manage Tracky preferences and local data</p>
                     <div className="tabs">
-                        {['General', 'Appearance', 'Data & Privacy'].map(t => <button className={t === tab ? 'selected' : ''} key={t} onClick={() => T(t)}>
+                        {['General', 'Appearance', 'Data & Privacy', 'App Tracking'].map(t => <button className={t === tab ? 'selected' : ''} key={t} onClick={() => T(t)}>
                             {t}
                         </button>)}
                     </div>
@@ -403,11 +430,16 @@ export default function App() {
                             <div className="setting">Activity tracking<button onClick={toggle}>
                                 {status.paused ? 'Resume' : 'Pause'}
                             </button></div>
-                        </> : tab === 'Appearance' ? <div className="setting">Theme<select value={settings?.theme || 'Dark'} onChange={e => setting('theme', e.target.value)}>
-                            {['Dark', 'Light', 'System'].map(t => <option key={t}>
-                                {t}
-                            </option>)}
-                        </select></div> : <>
+                        </> : tab === 'Appearance' ? <div className="setting">Theme<Dropdown label="Theme" value={settings?.theme || 'Dark'} onChange={value => setting('theme', value)} options={['Dark', 'Light', 'System'].map(t => ({ value: t, label: t }))} /></div> : tab === 'App Tracking' ? <>
+                            <h2>Manage application tracking</h2>
+                            <p>Changes apply to future tracking only. Previous usage remains visible.</p>
+                            <input placeholder="Search applications" value={trackingQuery} onChange={e => setTrackingQuery(e.target.value)} />
+                            <p>{knownApps.filter(a => a.included).length} included · {knownApps.filter(a => !a.included).length} excluded</p>
+                            {knownApps.filter(a => (a.name + ' ' + a.path).toLowerCase().includes(trackingQuery.toLowerCase())).map(a => <div className="setting" key={a.path}>
+                                <div className="appname">{a.name}<small>{a.path}</small><small>{a.system ? 'Excluded — system process' : a.included ? 'Included' : 'Excluded'}</small></div>
+                                <input className="tracking-toggle" type="checkbox" aria-label={`Track ${a.name}`} checked={a.included} disabled={a.system} onChange={e => { const exclude = !e.target.checked; void action(() => api()!.exclude(a.path, exclude)); }} />
+                            </div>)}
+                        </> : <>
                             <h2>Local data</h2>
                             <div className="setting">Database size <span>{Math.round((settings?.size || 0) / 1024)} KB</span></div>
                             <div className="setting">Storage location<small>
@@ -425,7 +457,7 @@ export default function App() {
                     <p>Track your time. Understand your usage.</p>
                     <section className="card">
                         <div className="logo">Tracky<span>.</span></div>
-                        {[['Version', '1.6.0'], ['Developer', 'Anshika Pathak'], ['Platform', 'Windows'], ['Storage', 'Local SQLite'], ['Privacy', 'Local-first']].map(([a, b]) => <div className="setting" key={a}>
+                        {[['Version', '1.9.1'], ['Developer', 'Anshika Pathak'], ['Platform', 'Windows'], ['Storage', 'Local SQLite'], ['Privacy', 'Local-first']].map(([a, b]) => <div className="setting" key={a}>
                             {a}
                             <span>
                                 {b}

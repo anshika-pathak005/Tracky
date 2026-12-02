@@ -19,7 +19,13 @@ export type Settings = {
     size: number;
     path: string;
 };
+export type Hourly = { id: number; date: string; hour: number; active: number; background: number };
+export type KnownApp = { name: string; path: string; included: boolean; system: boolean };
 type API = {
+    applications: () => Promise<KnownApp[]>;
+    hourly: (day: string) => Promise<Hourly[]>;
+    exclusions: () => Promise<string[]>;
+    exclude: (path: string, value: boolean) => Promise<string[]>;
     window_action: (command: string) => Promise<boolean>;
     usage: (a: string, b: string) => Promise<Usage[]>;
     status: () => Promise<Status>;
@@ -47,7 +53,7 @@ export function api(): API | undefined {
     if (!candidate || (!bridgeReady && bridge?._bridgeReady !== true))
         return undefined;
 
-    const methods: (keyof API)[] = ['window_action', 'usage', 'status', 'settings', 'setting', 'pause', 'exit'];
+    const methods: (keyof API)[] = ['applications', 'hourly', 'exclusions', 'exclude', 'window_action', 'usage', 'status', 'settings', 'setting', 'pause', 'exit'];
 
     return methods.every(key => typeof candidate[key] === 'function') ? candidate : undefined;
 
