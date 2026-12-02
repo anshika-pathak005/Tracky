@@ -1,5 +1,14 @@
 # Tracky
 
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React-Frontend-087EA4?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white)
+![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?logo=windows&logoColor=white)
+![PyWebView](https://img.shields.io/badge/PyWebView-Desktop-6366F1)
+![Privacy](https://img.shields.io/badge/Privacy-Local_First-228B22)
+![Offline](https://img.shields.io/badge/Internet-Not_Required-555555)
+
 Tracky is a lightweight, local-first desktop application for Windows that automatically monitors application usage and provides detailed insights into daily screen time, active usage, background activity, and application runtime.
 
 It runs silently in the background, allowing users to understand their digital habits without interrupting their workflow.
