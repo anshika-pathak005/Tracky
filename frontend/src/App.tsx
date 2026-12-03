@@ -1,3 +1,4 @@
+import ActivityHeatmap from './ActivityHeatmap';
 import Dropdown from './Dropdown';
 import DateNavigation from './DateNavigation';
 import UsageRing from './UsageRing';
@@ -372,13 +373,14 @@ export default function App() {
                         </div>
                         <UsageRing milliseconds={total} />
                     </section>
-                    <section className="card">
+                    <ActivityHeatmap selected={date} onSelect={D} todayActive={ready && date === day() && rows.every(r => r.date === date) && rows.length ? total : undefined}/>
+                    {/* <section className="card">
                         <header>
                             <h2>Top applications</h2>
                             <button onClick={() => go('Applications')}>View all</button>
                         </header>
                         {list(apps.filter(a => a.active > 0).slice(0, 5))}
-                    </section>
+                    </section> */}
                 </>}
 
                 {page === 'Applications' && <>
