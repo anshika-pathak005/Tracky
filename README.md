@@ -1,5 +1,14 @@
 # Tracky
 
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
+![React](https://img.shields.io/badge/React-Frontend-087EA4?logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Frontend-3178C6?logo=typescript&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Database-003B57?logo=sqlite&logoColor=white)
+![Windows](https://img.shields.io/badge/Platform-Windows-0078D4?logo=windows&logoColor=white)
+![PyWebView](https://img.shields.io/badge/PyWebView-Desktop-6366F1)
+![Privacy](https://img.shields.io/badge/Privacy-Local_First-228B22)
+![Offline](https://img.shields.io/badge/Internet-Not_Required-555555)
+
 Tracky is a lightweight, local-first desktop application for Windows that automatically monitors application usage and provides detailed insights into daily screen time, active usage, background activity, and application runtime.
 
 It runs silently in the background, allowing users to understand their digital habits without interrupting their workflow.
@@ -337,6 +346,7 @@ Designed and developed as a desktop productivity and digital activity monitoring
 ---
 
 Tracky — Understand your screen time.
+<<<<<<< HEAD
 ## Website usage tracking
 
 Tracky reads the foreground Chromium browser address bar using Windows UI Automation (`pywinauto`). No browser extension, network service or per-profile setup is required. Chrome, Edge and Brave are recognized by executable name; actual address-bar compatibility must be verified on Windows. The current hostname is stored, with `www.` removed and other subdomains retained; localhost ports are retained. URL paths, query strings and page titles are not stored. Internal pages, focused address bars and inaccessible controls are counted as `Unknown website`.
@@ -361,3 +371,5 @@ Application icons are extracted from Windows executable resources. Website favic
 ### VS Code project usage
 
 Tracky reads the foreground Code.exe window title and aggregates project usage by day. Expand **Show projects** in application lists or open VS Code details. No extension or new dependency is required. Default titles are assumed; single-segment titles are heuristic (extensionless standalone files and dotted folder names can be ambiguous). Same-name folders are combined; multi-root workspaces are tracked by workspace name. Older usage is not reconstructed. Existing SQLite databases gain the new table automatically.
+=======
+>>>>>>> 50430bf3257bb2a0a16dc4c15390dca7373876fc
