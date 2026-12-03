@@ -357,3 +357,7 @@ Sampling is approximate (normally every 0.5 seconds plus UIA latency); very shor
 ### Local application and website icons
 
 Application icons are extracted from Windows executable resources. Website favicons are read from standard Chrome, Edge and Brave profile databases in read-only mode. No external favicon service is contacted. Icons are cached under `%LOCALAPPDATA%/Tracky/icons`; unavailable icons use generic fallbacks and are retried after five minutes. Browser rows start collapsed; the right chevron expands website usage, while clicking the application name opens its details. Existing usage data and tracking logic are unchanged. Custom browser profile locations, uncached favicons and inaccessible executable resources may use fallback icons.
+
+### VS Code project usage
+
+Tracky reads the foreground Code.exe window title and aggregates project usage by day. Expand **Show projects** in application lists or open VS Code details. No extension or new dependency is required. Default titles are assumed; single-segment titles are heuristic (extensionless standalone files and dotted folder names can be ambiguous). Same-name folders are combined; multi-root workspaces are tracked by workspace name. Older usage is not reconstructed. Existing SQLite databases gain the new table automatically.

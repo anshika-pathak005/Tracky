@@ -26,6 +26,12 @@ class Store:
                 domain TEXT NOT NULL, active_duration_ms INTEGER NOT NULL CHECK(active_duration_ms>=0),
                 PRIMARY KEY(app_id,date,domain))""")
 
+        with self.transaction() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS daily_project_usage(
+                app_id INTEGER NOT NULL REFERENCES applications(id), date TEXT NOT NULL,
+                project TEXT NOT NULL, active_duration_ms INTEGER NOT NULL CHECK(active_duration_ms>=0),
+                PRIMARY KEY(app_id,date,project))""")
+
     @staticmethod
     def hourly_totals(rows):
         totals = defaultdict(lambda: [0, 0])
@@ -63,7 +69,7 @@ class Store:
         finally:
             db.close()
 
-    def record(self, rows, *, websites=()):
+    def record(self, rows, *, websites=(), projects=()):
         with self.transaction() as db:
             for name, path, day, start, end, ms, kind in rows:
                 db.execute('INSERT OR IGNORE INTO applications(name,path) VALUES (?,?)', (name, path))
@@ -75,6 +81,17 @@ class Store:
                 db.execute("""INSERT INTO daily_website_usage VALUES (?,?,?,?)
                     ON CONFLICT(app_id,date,domain) DO UPDATE SET
                     active_duration_ms=active_duration_ms+excluded.active_duration_ms""", (app,day,domain,ms))
+
+            for path, day, project, ms in projects:
+                app = db.execute('SELECT id FROM applications WHERE path=?', (path,)).fetchone()[0]
+                db.execute("""INSERT INTO daily_project_usage VALUES (?,?,?,?)
+                    ON CONFLICT(app_id,date,project) DO UPDATE SET
+                    active_duration_ms=active_duration_ms+excluded.active_duration_ms""", (app,day,project,ms))
+
+    def projects(self, start, end):
+        with self.transaction() as db:
+            return [dict(r) for r in db.execute("""SELECT app_id AS id,date,project,active_duration_ms AS active
+                FROM daily_project_usage WHERE date BETWEEN ? AND ? ORDER BY active DESC""", (start,end))]
 
     def websites(self, start, end):
         with self.transaction() as db:

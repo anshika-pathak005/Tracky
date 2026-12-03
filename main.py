@@ -82,6 +82,12 @@ def main():
                 raise ValueError("Invalid date range")
             return store.websites(start.isoformat(), end.isoformat())
 
+        def projects(self, start, end):
+            start, end = date.fromisoformat(start), date.fromisoformat(end)
+            if start > end or end > date.today() or (end-start).days > 366:
+                raise ValueError("Invalid date range")
+            return store.projects(start.isoformat(), end.isoformat())
+
         def icon(self, path, domain=None):
             # Only resolve executable paths already known to Tracky.
             if not any(a["path"] == path for a in store.applications()):
@@ -123,6 +129,7 @@ def main():
                 if engine.foreground in updated:
                     engine.foreground = None
                     engine.website = None
+                    engine.project = None
                 monitor.changed.set()
             return sorted(updated)
 

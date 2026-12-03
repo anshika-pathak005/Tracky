@@ -3,6 +3,7 @@ from ctypes import wintypes
 import psutil
 from tracky.core.websites import is_browser, UNKNOWN
 from tracky.windows.browser import BrowserReader
+from tracky.core.projects import is_editor, project_from_title
 import win32gui, win32process, win32con
 ctypes.windll.user32.GetShellWindow.restype = wintypes.HWND
 EXCLUDED = {'textinputhost.exe', 'searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe', 'applicationframehost.exe', 'lockapp.exe', 'dwm.exe', 'systemsettingsbroker.exe', 'screenclippinghost.exe', 'rtkngui64.exe', 'wpscloudsvr.exe', 'wpscenter.exe', 'runtimebroker.exe'}
@@ -70,10 +71,11 @@ class Monitor:
                 if fg:
                     current[fg[0]] = fg[1]
                 website = reader.read(hwnd) if fg and is_browser(fg[0]) and not self.engine.paused and not self.engine.blocked else None
+                project = project_from_title(win32gui.GetWindowText(hwnd)) if fg and is_editor(fg[0]) else None
                 if hwnd != win32gui.GetForegroundWindow():
                     self.engine.update(current, None)
                     continue
-                self.engine.update(current, fg[0] if fg else None, website)
+                self.engine.update(current, fg[0] if fg else None, website, project)
                 self.engine.error = None
             except Exception as e:
                 self.engine.error = str(e)

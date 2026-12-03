@@ -2,8 +2,8 @@ import Dropdown from './Dropdown';
 import DateNavigation from './DateNavigation';
 import UsageRing from './UsageRing';
 import { useEffect, useState } from 'react';
-import { Activity, LayoutDashboard, AppWindow, ChartNoAxesColumn, Settings as Gear, Info, Pause, Play, ChevronRight, ChevronDown, Globe, ArrowLeft, Search, LogOut, Minus, Square, Copy, X } from 'lucide-react';
-import { api, day, shift, fmt, group, Usage, Status, Settings, Hourly, KnownApp, WebsiteUsage } from './api';
+import { Activity, LayoutDashboard, AppWindow, ChartNoAxesColumn, Settings as Gear, Info, Pause, Play, ChevronRight, ChevronDown, Globe, Folder, ArrowLeft, Search, LogOut, Minus, Square, Copy, X } from 'lucide-react';
+import { api, day, shift, fmt, group, Usage, Status, Settings, Hourly, KnownApp, WebsiteUsage, ProjectUsage } from './api';
 const nav = [['Overview', LayoutDashboard], ['Applications', AppWindow], ['Reports', ChartNoAxesColumn], ['Settings', Gear], ['About', Info]] as const;
 const iconPromises = new Map<string, Promise<string | null>>();
 function UsageIcon({path, domain}: {path: string; domain?: string}) {
@@ -91,6 +91,7 @@ function HourChart({ rows, total }: { rows: Hourly[]; total: number }) {
 }
 export default function App() {
 
+    const [projects, setProjects] = useState<ProjectUsage[]>([]);
     const [websites, setWebsites] = useState<WebsiteUsage[]>([]);
     const [expanded, setExpanded] = useState<number[]>([]);
     const [graph, setGraph] = useState('Daily');
@@ -122,9 +123,10 @@ export default function App() {
             return;
         try {
 
-            const [u, h, v, g, hours, exclusions, sites] = await Promise.all([a.usage(start, date), a.usage(shift(date, -6), date), a.status(), a.settings(), a.hourly(date), a.applications(), a.websites(start, date)]);
+            const [u, h, v, g, hours, exclusions, sites, projectRows] = await Promise.all([a.usage(start, date), a.usage(shift(date, -6), date), a.status(), a.settings(), a.hourly(date), a.applications(), a.websites(start, date), a.projects(start, date)]);
             if (!valid()) return;
             setWebsites(sites);
+            setProjects(projectRows);
             setHourly(hours);
             setKnownApps(exclusions);
 
@@ -237,6 +239,24 @@ export default function App() {
         </div>;
     };
 
+    const editor = (a: Usage) => /(?:^|[\\/])code\.exe$/i.test(a.path);
+    const projectList = (a: Usage) => {
+        const totals = new Map<string, number>();
+        for (const site of projects.filter(w => w.id === a.id && w.date >= start && w.date <= date))
+            totals.set(site.project, (totals.get(site.project) || 0) + site.active);
+        const tracked = [...totals.values()].reduce((sum, ms) => sum + ms, 0);
+        const missing = Math.max(0, a.active - tracked);
+        return <div className="website-list">
+            <small>Active projects</small>
+            {[...totals].sort((a,b) => b[1]-a[1]).map(([domain, ms]) => <div className="website-row" key={domain}>
+                <span className="site-name"><Folder size={16}/>{domain}</span><span>{fmt(ms)}</span>
+                <span className="track"><i style={{width: `${Math.min(100, ms / Math.max(a.active, 1) * 100)}%`}} /></span>
+            </div>)}
+            {missing > 0 && <div className="website-row"><span className="site-name"><Folder size={16}/>Not recorded (older usage)</span><span>{fmt(missing)}</span></div>}
+            {!totals.size && !missing && <p>No active project usage for this period.</p>}
+        </div>;
+    };
+
     // Shared application rows for the overview and reports.
     const list = (items: Usage[], bg = false) => <div>
         {items.length === 0 ? <p>No recorded usage for this period.</p> : items.map(a => <div key={a.id}><div className="app-line"><button className="app-row" onClick={() => {
@@ -251,8 +271,8 @@ export default function App() {
                 </small>
             </span>
         </button>
-        {browser(a) && <button type="button" className="website-toggle" aria-expanded={expanded.includes(a.id)} onClick={() => setExpanded(old => old.includes(a.id) ? old.filter(id => id !== a.id) : [...old, a.id])}>
-            {expanded.includes(a.id) ? 'Hide websites' : 'Show websites'}
+        {(browser(a) || editor(a)) && <button type="button" className="website-toggle" aria-expanded={expanded.includes(a.id)} onClick={() => setExpanded(old => old.includes(a.id) ? old.filter(id => id !== a.id) : [...old, a.id])}>
+            {`${expanded.includes(a.id) ? 'Hide' : 'Show'} ${editor(a) ? 'projects' : 'websites'}`}
             <ChevronDown size={14} className={expanded.includes(a.id) ? 'rotated' : ''}/>
         </button>}
         <button type="button" className="app-time-button" aria-label={`View ${a.name} usage details`} onClick={() => { I(a.id); P('Detail'); }}>
@@ -262,9 +282,9 @@ export default function App() {
                     <i style={{ width: `${a.active / Math.max(total, 1) * 100}%` }} />
                 </span>}
             </span>
-            {!browser(a) && <ChevronRight size={16} />}
+            {!browser(a) && !editor(a) && <ChevronRight size={16} />}
         </button></div>
-        {browser(a) && expanded.includes(a.id) && websiteList(a)}</div>)}
+        {browser(a) && expanded.includes(a.id) && websiteList(a)}{editor(a) && expanded.includes(a.id) && projectList(a)}</div>)}
     </div>;
 
     const datebox = <DateNavigation value={date} onChange={D} />;
@@ -419,6 +439,7 @@ export default function App() {
                         </div>
                     </section>
                     {detail && browser(detail) && <section className="card"><h2>Website usage</h2>{websiteList(apps.find(a => a.id === selected) || {...detail, active: 0})}</section>}
+                    {detail && editor(detail) && <section className="card"><h2>Project usage</h2>{projectList(apps.find(a => a.id === selected) || {...detail, active: 0})}</section>}
                     <section className="card">
                         <header><h2>{graph === 'Daily' ? 'Last 7 days — active time' : 'Hourly — active time'}</h2><Dropdown label="Graph interval" value={graph} onChange={setGraph} options={['Daily', 'Hourly'].map(t => ({ value: t, label: t }))} /></header>
                         {graph === 'Hourly' ? <HourChart rows={hourly.filter(r => r.id === selected && r.date === date)} total={(apps.find(a => a.id === selected)?.active || 0)+(apps.find(a => a.id === selected)?.background || 0)} /> : <Bars values={Array.from({ length: 7 }, (_, i) => {

@@ -1,3 +1,4 @@
+export type ProjectUsage = { id: number; date: string; project: string; active: number };
 export type WebsiteUsage = { id: number; date: string; domain: string; active: number };
 export type Usage = {
     id: number;
@@ -24,6 +25,7 @@ export type Hourly = { id: number; date: string; hour: number; active: number; b
 export type KnownApp = { name: string; path: string; included: boolean; system: boolean };
 type API = {
     icon: (path: string, domain: string | null) => Promise<string | null>;
+    projects: (start: string, end: string) => Promise<ProjectUsage[]>;
     websites: (start: string, end: string) => Promise<WebsiteUsage[]>;
     applications: () => Promise<KnownApp[]>;
     hourly: (day: string) => Promise<Hourly[]>;
@@ -56,7 +58,7 @@ export function api(): API | undefined {
     if (!candidate || (!bridgeReady && bridge?._bridgeReady !== true))
         return undefined;
 
-    const methods: (keyof API)[] = ['icon', 'websites', 'applications', 'hourly', 'exclusions', 'exclude', 'window_action', 'usage', 'status', 'settings', 'setting', 'pause', 'exit'];
+    const methods: (keyof API)[] = ['icon', 'websites', 'projects', 'applications', 'hourly', 'exclusions', 'exclude', 'window_action', 'usage', 'status', 'settings', 'setting', 'pause', 'exit'];
 
     return methods.every(key => typeof candidate[key] === 'function') ? candidate : undefined;
 

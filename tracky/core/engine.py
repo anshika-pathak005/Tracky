@@ -3,6 +3,8 @@ import time
 import threading
 from tracky.core.websites import is_browser, UNKNOWN
 
+from tracky.core.projects import is_editor, UNKNOWN_PROJECT
+
 AGGREGATION_INTERVAL = 60 * 60
 
 
@@ -15,6 +17,7 @@ class Engine:
         self.excluded = set()
         self.foreground = None
         self.website = None
+        self.project = None
         self.paused = False
         self.blocked = set()
         self.wall = datetime.now()
@@ -34,6 +37,7 @@ class Engine:
                 elapsed = 0
             rows = []
             websites = []
+            projects = []
             cursor = self.wall
             end = cursor + timedelta(seconds=elapsed)
             if not self.paused and (not self.blocked):
@@ -45,9 +49,11 @@ class Engine:
                             rows.append((name, path, cursor.date().isoformat(), cursor.isoformat(), boundary.isoformat(), ms, 'ACTIVE' if path == self.foreground else 'BACKGROUND'))
                     if ms and self.foreground in self.apps and is_browser(self.foreground):
                         websites.append((self.foreground, cursor.date().isoformat(), self.website or UNKNOWN, ms))
+                    if ms and self.foreground in self.apps and is_editor(self.foreground):
+                        projects.append((self.foreground, cursor.date().isoformat(), self.project or UNKNOWN_PROJECT, ms))
                     cursor = boundary
             if rows:
-                self.store.record(rows, websites=websites)
+                self.store.record(rows, websites=websites, projects=projects)
             self.wall = now
             self.tick = tick
             # Compact current-day sessions hourly and finish older days at rollover.
@@ -59,17 +65,19 @@ class Engine:
                     self.last_aggregation = tick
 
     # Flush the previous state before applying a new observation.
-    def update(self, apps, foreground, website=None):
+    def update(self, apps, foreground, website=None, project=None):
         with self.lock:
             apps = {p: n for p, n in apps.items() if p not in self.excluded}
             if foreground in self.excluded:
                 foreground = None
             website = (website or UNKNOWN) if is_browser(foreground) else None
-            if website != self.website or apps != self.apps or foreground != self.foreground or time.monotonic() - self.tick >= 15:
+            project = (project or UNKNOWN_PROJECT) if is_editor(foreground) else None
+            if project != self.project or website != self.website or apps != self.apps or foreground != self.foreground or time.monotonic() - self.tick >= 15:
                 self.flush()
                 self.apps = apps
                 self.foreground = foreground
                 self.website = website
+                self.project = project
 
     def pause(self, value):
         with self.lock:
