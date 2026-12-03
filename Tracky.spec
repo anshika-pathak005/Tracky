@@ -14,7 +14,7 @@ a = Analysis(
         (str(root / 'assets/Tracky.ico'), 'assets'),
     ],
     hiddenimports=['pystray._win32', 'webview.platforms.winforms',
-                   'webview.platforms.edgechromium', 'win32timezone'],
+                   'webview.platforms.edgechromium', 'win32timezone', 'pywinauto.controls.uiawrapper', 'pywinauto.controls.uia_controls', 'comtypes.client'],
     hookspath=[],
     runtime_hooks=[],
     excludes=[],

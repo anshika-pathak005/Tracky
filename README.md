@@ -337,3 +337,23 @@ Designed and developed as a desktop productivity and digital activity monitoring
 ---
 
 Tracky — Understand your screen time.
+## Website usage tracking
+
+Tracky reads the foreground Chromium browser address bar using Windows UI Automation (`pywinauto`). No browser extension, network service or per-profile setup is required. Chrome, Edge and Brave are recognized by executable name; actual address-bar compatibility must be verified on Windows. The current hostname is stored, with `www.` removed and other subdomains retained; localhost ports are retained. URL paths, query strings and page titles are not stored. Internal pages, focused address bars and inaccessible controls are counted as `Unknown website`.
+
+Website time is a subset of browser active time, not additional desktop usage. A new SQLite table `daily_website_usage` is created automatically without replacing previous tables. Each browser executable path, date and domain has one cumulative row, updated in the same transaction as app sessions. Old browser usage has no retrospective website breakdown. The dashboard offers expandable website rows and browser detail views, including historical dates and report ranges.
+
+### Upgrade and Windows verification
+
+1. Exit Tracky from its tray menu before replacing source or executable. Back up `%LOCALAPPDATA%\Tracky\tracky.db` while stopped.
+2. Activate the existing virtual environment; run `python -m pip install -r requirements.txt`.
+3. Run `python browser_test.py`, then switch between websites, Chrome profiles and non-browser applications. Confirm printed domains; stop with Ctrl+C. No data is written by this diagnostic.
+4. Run `npm ci` and `npm run build` in `frontend`, then run `python main.py` from the root.
+5. Check tab changes, navigation in one tab, profile changes, background tabs, pause/resume, lock/sleep, date rollover, exclusion, old history, tray exit and restart. Verify website totals do not exceed browser active time. Test fullscreen and address-bar editing (unknown is acceptable). Check CPU usage and UI responsiveness.
+6. Rebuild the executable using the existing `Tracky.spec` instructions and verify autostart still points to the correct executable.
+
+Sampling is approximate (normally every 0.5 seconds plus UIA latency); very short visits may be missed. Browser UI changes, language, fullscreen and accessibility failures may prevent detection. UIA is synchronous in the existing monitor thread, so real Windows performance and shutdown responsiveness need testing. The automated tests cover platform-independent logic, not live Windows UIA.
+
+### Local application and website icons
+
+Application icons are extracted from Windows executable resources. Website favicons are read from standard Chrome, Edge and Brave profile databases in read-only mode. No external favicon service is contacted. Icons are cached under `%LOCALAPPDATA%/Tracky/icons`; unavailable icons use generic fallbacks and are retried after five minutes. Browser rows start collapsed; the right chevron expands website usage, while clicking the application name opens its details. Existing usage data and tracking logic are unchanged. Custom browser profile locations, uncached favicons and inaccessible executable resources may use fallback icons.

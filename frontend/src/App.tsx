@@ -2,9 +2,33 @@ import Dropdown from './Dropdown';
 import DateNavigation from './DateNavigation';
 import UsageRing from './UsageRing';
 import { useEffect, useState } from 'react';
-import { Activity, LayoutDashboard, AppWindow, ChartNoAxesColumn, Settings as Gear, Info, Pause, Play, ChevronRight, ArrowLeft, Search, LogOut, Minus, Square, Copy, X } from 'lucide-react';
-import { api, day, shift, fmt, group, Usage, Status, Settings, Hourly, KnownApp } from './api';
+import { Activity, LayoutDashboard, AppWindow, ChartNoAxesColumn, Settings as Gear, Info, Pause, Play, ChevronRight, ChevronDown, Globe, ArrowLeft, Search, LogOut, Minus, Square, Copy, X } from 'lucide-react';
+import { api, day, shift, fmt, group, Usage, Status, Settings, Hourly, KnownApp, WebsiteUsage } from './api';
 const nav = [['Overview', LayoutDashboard], ['Applications', AppWindow], ['Reports', ChartNoAxesColumn], ['Settings', Gear], ['About', Info]] as const;
+const iconPromises = new Map<string, Promise<string | null>>();
+function UsageIcon({path, domain}: {path: string; domain?: string}) {
+    const [src, setSrc] = useState<string | null>(null);
+    useEffect(() => {
+        let live = true;
+        setSrc(null);
+        const key = JSON.stringify([path, domain]);
+        const load = () => {
+            const bridge = api();
+            if (!bridge) return;
+            let pending = iconPromises.get(key);
+            if (!pending) {
+                pending = bridge.icon(path, domain ?? null).catch(() => null);
+                iconPromises.set(key, pending);
+                pending.then(value => { if (!value) iconPromises.delete(key); });
+            }
+            pending.then(value => { if (live) setSrc(value); });
+        };
+        load();
+        const timer = setInterval(load, 300000);
+        return () => { live = false; clearInterval(timer); };
+    }, [path, domain]);
+    return <span className={domain === undefined ? 'appicon' : 'siteicon'}>{src ? <img src={src} alt="" onError={() => setSrc(null)} /> : domain === undefined ? <AppWindow size={18}/> : <Globe size={16}/>}</span>;
+}
 function Stat({ label, value, sub }: {
     label: string;
     value: string;
@@ -67,6 +91,8 @@ function HourChart({ rows, total }: { rows: Hourly[]; total: number }) {
 }
 export default function App() {
 
+    const [websites, setWebsites] = useState<WebsiteUsage[]>([]);
+    const [expanded, setExpanded] = useState<number[]>([]);
     const [graph, setGraph] = useState('Daily');
     const [hourly, setHourly] = useState<Hourly[]>([]);
     const [knownApps, setKnownApps] = useState<KnownApp[]>([]);
@@ -89,14 +115,16 @@ export default function App() {
     const start = shift(date, page === 'Reports' ? (period === 'Weekly' ? -6 : period === 'Monthly' ? -29 : 0) : 0);
 
     // Fetch the selected date range and the latest tracking state.
-    const refresh = async () => {
+    const refresh = async (valid = () => true) => {
 
         const a = api();
         if (!a)
             return;
         try {
 
-            const [u, h, v, g, hours, exclusions] = await Promise.all([a.usage(start, date), a.usage(shift(date, -6), date), a.status(), a.settings(), a.hourly(date), a.applications()]);
+            const [u, h, v, g, hours, exclusions, sites] = await Promise.all([a.usage(start, date), a.usage(shift(date, -6), date), a.status(), a.settings(), a.hourly(date), a.applications(), a.websites(start, date)]);
+            if (!valid()) return;
+            setWebsites(sites);
             setHourly(hours);
             setKnownApps(exclusions);
 
@@ -131,7 +159,7 @@ export default function App() {
             busy = true;
             try {
 
-                await refresh();
+                await refresh(() => !stopped);
 
             }
             finally {
@@ -191,29 +219,52 @@ export default function App() {
 
     const setting = (k: string, v: string) => void action(() => api()!.setting(k, v));
 
+    const browser = (a: Usage) => /(?:^|[\\/])(chrome|msedge|brave)\.exe$/i.test(a.path);
+    const websiteList = (a: Usage) => {
+        const totals = new Map<string, number>();
+        for (const site of websites.filter(w => w.id === a.id && w.date >= start && w.date <= date))
+            totals.set(site.domain, (totals.get(site.domain) || 0) + site.active);
+        const tracked = [...totals.values()].reduce((sum, ms) => sum + ms, 0);
+        const missing = Math.max(0, a.active - tracked);
+        return <div className="website-list">
+            <small>Active websites · all browser profiles</small>
+            {[...totals].sort((a,b) => b[1]-a[1]).map(([domain, ms]) => <div className="website-row" key={domain}>
+                <span className="site-name"><UsageIcon path={a.path} domain={domain}/>{domain}</span><span>{fmt(ms)}</span>
+                <span className="track"><i style={{width: `${Math.min(100, ms / Math.max(a.active, 1) * 100)}%`}} /></span>
+            </div>)}
+            {missing > 0 && <div className="website-row"><span className="site-name"><Globe size={16}/>Not recorded (older usage)</span><span>{fmt(missing)}</span></div>}
+            {!totals.size && !missing && <p>No active website usage for this period.</p>}
+        </div>;
+    };
+
     // Shared application rows for the overview and reports.
     const list = (items: Usage[], bg = false) => <div>
-        {items.length === 0 ? <p>No recorded usage for this period.</p> : items.map(a => <button className="app-row" key={a.id} onClick={() => {
+        {items.length === 0 ? <p>No recorded usage for this period.</p> : items.map(a => <div key={a.id}><div className="app-line"><button className="app-row" onClick={() => {
             I(a.id);
             P('Detail');
         }}>
-            <span className="appicon">
-                <AppWindow size={18} />
-            </span>
+            <UsageIcon path={a.path}/>
             <span className="appname">
                 {a.name}
                 <small>
                     {a.path.split('\\').pop()}
                 </small>
             </span>
+        </button>
+        {browser(a) && <button type="button" className="website-toggle" aria-expanded={expanded.includes(a.id)} onClick={() => setExpanded(old => old.includes(a.id) ? old.filter(id => id !== a.id) : [...old, a.id])}>
+            {expanded.includes(a.id) ? 'Hide websites' : 'Show websites'}
+            <ChevronDown size={14} className={expanded.includes(a.id) ? 'rotated' : ''}/>
+        </button>}
+        <button type="button" className="app-time-button" aria-label={`View ${a.name} usage details`} onClick={() => { I(a.id); P('Detail'); }}>
             <span className="duration">
-                {fmt(a.active)}
+                <span className="active-duration">{fmt(a.active)}</span>
                 {bg ? <small>BG {fmt(a.background)}</small> : <span className="track">
                     <i style={{ width: `${a.active / Math.max(total, 1) * 100}%` }} />
                 </span>}
             </span>
-            <ChevronRight size={16} />
-        </button>)}
+            {!browser(a) && <ChevronRight size={16} />}
+        </button></div>
+        {browser(a) && expanded.includes(a.id) && websiteList(a)}</div>)}
     </div>;
 
     const datebox = <DateNavigation value={date} onChange={D} />;
@@ -367,6 +418,7 @@ export default function App() {
                             </span>
                         </div>
                     </section>
+                    {detail && browser(detail) && <section className="card"><h2>Website usage</h2>{websiteList(apps.find(a => a.id === selected) || {...detail, active: 0})}</section>}
                     <section className="card">
                         <header><h2>{graph === 'Daily' ? 'Last 7 days — active time' : 'Hourly — active time'}</h2><Dropdown label="Graph interval" value={graph} onChange={setGraph} options={['Daily', 'Hourly'].map(t => ({ value: t, label: t }))} /></header>
                         {graph === 'Hourly' ? <HourChart rows={hourly.filter(r => r.id === selected && r.date === date)} total={(apps.find(a => a.id === selected)?.active || 0)+(apps.find(a => a.id === selected)?.background || 0)} /> : <Bars values={Array.from({ length: 7 }, (_, i) => {
@@ -436,7 +488,7 @@ export default function App() {
                             <input placeholder="Search applications" value={trackingQuery} onChange={e => setTrackingQuery(e.target.value)} />
                             <p>{knownApps.filter(a => a.included).length} included · {knownApps.filter(a => !a.included).length} excluded</p>
                             {knownApps.filter(a => (a.name + ' ' + a.path).toLowerCase().includes(trackingQuery.toLowerCase())).map(a => <div className="setting" key={a.path}>
-                                <div className="appname">{a.name}<small>{a.path}</small><small>{a.system ? 'Excluded — system process' : a.included ? 'Included' : 'Excluded'}</small></div>
+                                <UsageIcon path={a.path}/><div className="appname">{a.name}<small>{a.path}</small><small>{a.system ? 'Excluded — system process' : a.included ? 'Included' : 'Excluded'}</small></div>
                                 <input className="tracking-toggle" type="checkbox" aria-label={`Track ${a.name}`} checked={a.included} disabled={a.system} onChange={e => { const exclude = !e.target.checked; void action(() => api()!.exclude(a.path, exclude)); }} />
                             </div>)}
                         </> : <>

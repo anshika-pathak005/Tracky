@@ -1,6 +1,7 @@
 from datetime import datetime, timedelta
 import time
 import threading
+from tracky.core.websites import is_browser, UNKNOWN
 
 AGGREGATION_INTERVAL = 60 * 60
 
@@ -13,6 +14,7 @@ class Engine:
         self.apps = {}
         self.excluded = set()
         self.foreground = None
+        self.website = None
         self.paused = False
         self.blocked = set()
         self.wall = datetime.now()
@@ -31,6 +33,7 @@ class Engine:
             if elapsed > 45:
                 elapsed = 0
             rows = []
+            websites = []
             cursor = self.wall
             end = cursor + timedelta(seconds=elapsed)
             if not self.paused and (not self.blocked):
@@ -40,9 +43,11 @@ class Engine:
                     for path, name in self.apps.items():
                         if ms:
                             rows.append((name, path, cursor.date().isoformat(), cursor.isoformat(), boundary.isoformat(), ms, 'ACTIVE' if path == self.foreground else 'BACKGROUND'))
+                    if ms and self.foreground in self.apps and is_browser(self.foreground):
+                        websites.append((self.foreground, cursor.date().isoformat(), self.website or UNKNOWN, ms))
                     cursor = boundary
             if rows:
-                self.store.record(rows)
+                self.store.record(rows, websites=websites)
             self.wall = now
             self.tick = tick
             # Compact current-day sessions hourly and finish older days at rollover.
@@ -54,15 +59,17 @@ class Engine:
                     self.last_aggregation = tick
 
     # Flush the previous state before applying a new observation.
-    def update(self, apps, foreground):
+    def update(self, apps, foreground, website=None):
         with self.lock:
             apps = {p: n for p, n in apps.items() if p not in self.excluded}
             if foreground in self.excluded:
                 foreground = None
-            if apps != self.apps or foreground != self.foreground or time.monotonic() - self.tick >= 15:
+            website = (website or UNKNOWN) if is_browser(foreground) else None
+            if website != self.website or apps != self.apps or foreground != self.foreground or time.monotonic() - self.tick >= 15:
                 self.flush()
                 self.apps = apps
                 self.foreground = foreground
+                self.website = website
 
     def pause(self, value):
         with self.lock:

@@ -1,6 +1,8 @@
 import ctypes, threading, time, os, logging
 from ctypes import wintypes
 import psutil
+from tracky.core.websites import is_browser, UNKNOWN
+from tracky.windows.browser import BrowserReader
 import win32gui, win32process, win32con
 ctypes.windll.user32.GetShellWindow.restype = wintypes.HWND
 EXCLUDED = {'textinputhost.exe', 'searchhost.exe', 'searchapp.exe', 'startmenuexperiencehost.exe', 'shellexperiencehost.exe', 'applicationframehost.exe', 'lockapp.exe', 'dwm.exe', 'systemsettingsbroker.exe', 'screenclippinghost.exe', 'rtkngui64.exe', 'wpscloudsvr.exe', 'wpscenter.exe', 'runtimebroker.exe'}
@@ -55,17 +57,23 @@ class Monitor:
 
     def run(self):
         apps = {}
+        reader = BrowserReader()
         last = 0
         while not self.stop_event.is_set():
             try:
                 if time.monotonic() - last >= 5:
                     apps = self.snapshot()
                     last = time.monotonic()
-                fg = identity(win32gui.GetForegroundWindow(), self.excluded)
+                hwnd = win32gui.GetForegroundWindow()
+                fg = identity(hwnd, self.excluded)
                 current = {p: n for p, n in apps.items() if p not in self.excluded}
                 if fg:
                     current[fg[0]] = fg[1]
-                self.engine.update(current, fg[0] if fg else None)
+                website = reader.read(hwnd) if fg and is_browser(fg[0]) and not self.engine.paused and not self.engine.blocked else None
+                if hwnd != win32gui.GetForegroundWindow():
+                    self.engine.update(current, None)
+                    continue
+                self.engine.update(current, fg[0] if fg else None, website)
                 self.engine.error = None
             except Exception as e:
                 self.engine.error = str(e)

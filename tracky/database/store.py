@@ -20,6 +20,12 @@ class Store:
                 background_duration_ms INTEGER NOT NULL DEFAULT 0,
                 PRIMARY KEY(app_id,date,hour))""")
 
+        with self.transaction() as db:
+            db.execute("""CREATE TABLE IF NOT EXISTS daily_website_usage(
+                app_id INTEGER NOT NULL REFERENCES applications(id), date TEXT NOT NULL,
+                domain TEXT NOT NULL, active_duration_ms INTEGER NOT NULL CHECK(active_duration_ms>=0),
+                PRIMARY KEY(app_id,date,domain))""")
+
     @staticmethod
     def hourly_totals(rows):
         totals = defaultdict(lambda: [0, 0])
@@ -57,12 +63,23 @@ class Store:
         finally:
             db.close()
 
-    def record(self, rows):
+    def record(self, rows, *, websites=()):
         with self.transaction() as db:
             for name, path, day, start, end, ms, kind in rows:
                 db.execute('INSERT OR IGNORE INTO applications(name,path) VALUES (?,?)', (name, path))
                 app = db.execute('SELECT id FROM applications WHERE path=?', (path,)).fetchone()[0]
                 db.execute('INSERT INTO activity_sessions(app_id,date,start_time,end_time,duration_ms,activity_type) VALUES (?,?,?,?,?,?)', (app, day, start, end, ms, kind))
+
+            for path, day, domain, ms in websites:
+                app = db.execute('SELECT id FROM applications WHERE path=?', (path,)).fetchone()[0]
+                db.execute("""INSERT INTO daily_website_usage VALUES (?,?,?,?)
+                    ON CONFLICT(app_id,date,domain) DO UPDATE SET
+                    active_duration_ms=active_duration_ms+excluded.active_duration_ms""", (app,day,domain,ms))
+
+    def websites(self, start, end):
+        with self.transaction() as db:
+            return [dict(r) for r in db.execute("""SELECT app_id AS id,date,domain,active_duration_ms AS active
+                FROM daily_website_usage WHERE date BETWEEN ? AND ? ORDER BY active DESC""", (start,end))]
 
     def aggregate(self, today, *, include_today=False):
         """Merge completed sessions into one summary per application and date."""

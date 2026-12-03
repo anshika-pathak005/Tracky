@@ -668,3 +668,24 @@ button:disabled {
 .dropdown-option { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 9px 10px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
 .dropdown-option.highlighted { background: var(--selected); }
 .dropdown-option.chosen { color: var(--accent); }
+
+/* Website breakdown uses the existing theme and usage bars. */
+.website-toggle { margin: 0 8px; padding: 5px 8px; font-size: 12px; font-weight: 500; background: transparent; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; flex-shrink: 0; gap: 5px; }
+.website-toggle:hover, .website-toggle[aria-expanded="true"] { background: var(--selected); color: inherit; }
+.website-toggle .rotated { transform: rotate(180deg); }
+.app-time-button { background: transparent; border: 0; padding: 13px 0; gap: 12px; flex-shrink: 0; }
+.active-duration { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.duration small { font-size: 12px; font-weight: 400; }
+.website-row > span:nth-child(2) { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.website-list { padding: 12px 16px 12px 48px; }
+.website-row { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 6px 12px; padding: 8px 0; font-size: 13px; }
+.website-row > span:first-child { overflow-wrap: anywhere; }
+.website-row .track { grid-column: 1 / -1; width: 100%; }
+.app-line { display:flex; align-items:center; border-bottom:1px solid var(--border); }
+.app-line .app-row { flex:1; min-width:0; border:0; }
+.appicon { flex-shrink:0; background:transparent; }
+.appicon img { width:28px; height:28px; object-fit:contain; }
+.siteicon { display:inline-grid; place-items:center; width:20px; height:20px; flex-shrink:0; color:var(--muted); }
+.siteicon img { width:18px; height:18px; object-fit:contain; }
+.site-name { display:flex; align-items:center; gap:8px; min-width:0; overflow-wrap:anywhere; }
+.website-row .track { margin-left:28px; width:calc(100% - 28px); height:4px; margin-top:0; }

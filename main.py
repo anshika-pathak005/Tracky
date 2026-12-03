@@ -36,6 +36,8 @@ def main():
     store = Store(DATA / 'tracky.db')
     # Recover pending sessions before starting a new hourly interval.
     store.aggregate(date.today().isoformat(), include_today=True)
+    from tracky.services.icons import IconCache
+    icons = IconCache(DATA / "icons", DATA.parent)
     engine = Engine(store)
     monitor = Monitor(engine)
     monitor.excluded = set(json.loads(store.settings().get("excluded", "[]")))
@@ -74,6 +76,18 @@ def main():
                 raise ValueError('Invalid date range')
             return store.usage(start.isoformat(), end.isoformat())
 
+        def websites(self, start, end):
+            start, end = date.fromisoformat(start), date.fromisoformat(end)
+            if start > end or end > date.today() or (end-start).days > 366:
+                raise ValueError("Invalid date range")
+            return store.websites(start.isoformat(), end.isoformat())
+
+        def icon(self, path, domain=None):
+            # Only resolve executable paths already known to Tracky.
+            if not any(a["path"] == path for a in store.applications()):
+                return None
+            return icons.get(path, domain)
+
         def hourly(self, day):
             return store.hourly(date.fromisoformat(day).isoformat())
 
@@ -108,6 +122,7 @@ def main():
                 engine.apps = {p:n for p,n in engine.apps.items() if p not in updated}
                 if engine.foreground in updated:
                     engine.foreground = None
+                    engine.website = None
                 monitor.changed.set()
             return sorted(updated)
 
