@@ -4,6 +4,48 @@ Tracky is a lightweight, local-first desktop application for Windows that automa
 
 It runs silently in the background, allowing users to understand their digital habits without interrupting their workflow.
 
+## Screenshots
+
+> Screenshots use demonstration data to protect personal activity and browsing history.
+
+### Overview Dashboard
+
+Monitor daily screen time, most-used applications, usage percentage, and yearly activity through an interactive heatmap.
+
+![Overview Dashboard](screenshots/overview.png)
+
+### Application Usage
+
+Explore application-wise usage with search, sorting, and foreground activity statistics.
+
+![Application Usage](screenshots/applications.png)
+
+### Usage Reports
+
+Analyze historical usage trends and detailed application-wise activity breakdowns.
+
+![Usage Reports](screenshots/reports.png)
+
+### Individual Application Analytics
+
+View active time, background time, total runtime, and historical usage patterns for individual applications.
+
+![Postman Analytics](screenshots/postman-analytics.png)
+
+![Windows Terminal Analytics](screenshots/terminal-analytics.png)
+
+### VS Code Project Tracking
+
+Monitor time spent on individual Visual Studio Code projects through a dedicated project-wise usage breakdown.
+
+![VS Code Project Tracking](screenshots/vscode-projects.png)
+
+### Settings
+
+Manage automatic Windows startup, system tray behavior, and activity tracking preferences.
+
+![General Settings](screenshots/settings.png)
+
 ## Features
 
 ### Automatic Application Tracking
